@@ -11,28 +11,60 @@ import re
 
 st.set_page_config(
     page_title="備課魔法師 - 校內試卷套版工具",
-    page_icon="🪄",
+    page_icon="✨",
     layout="centered"
 )
 
-# 湖水藍綠淡雅漸層視覺點綴
+# 湖水藍綠淡雅漸層與單頁步驟卡片樣式
 st.markdown("""
 <style>
 .hero-banner {
     background: linear-gradient(135deg, #e0f7fa 0%, #e0f2f1 100%);
-    padding: 1.2rem 1.5rem;
+    padding: 1.15rem 1.4rem;
     border-radius: 12px;
     border-left: 6px solid #0097a7;
-    margin-bottom: 1.2rem;
+    margin-bottom: 1.4rem;
 }
-.hero-banner h2 {
-    margin: 0 0 0.3rem 0;
+.hero-title {
+    margin: 0 0 0.4rem 0;
     color: #006064;
+    font-size: clamp(1.15rem, 2.3vw, 1.5rem);
+    font-weight: 700;
+    line-height: 1.3;
+    white-space: nowrap;
 }
-.hero-banner p {
+.hero-desc {
     margin: 0;
     color: #004d40;
-    font-size: 0.95rem;
+    font-size: 0.92rem;
+}
+.step-header {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin: 0.2rem 0 0.6rem 0;
+}
+.step-badge {
+    background: linear-gradient(135deg, #0097a7 0%, #00897b 100%);
+    color: #ffffff;
+    font-size: 0.85rem;
+    font-weight: 700;
+    padding: 0.22rem 0.7rem;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+.step-title {
+    color: #006064;
+    font-size: 1.2rem;
+    font-weight: 700;
+    margin: 0;
+}
+.flow-arrow {
+    text-align: center;
+    font-size: 1.35rem;
+    color: #00897b;
+    margin: 0.6rem 0;
+    font-weight: 700;
 }
 .footer-credit {
     text-align: center;
@@ -165,7 +197,6 @@ def parse_draft_docx(docx_bytes):
     for p in doc.paragraphs:
         raw_text = p.text.strip()
 
-        # 偵測新題目開頭：【第 X 題】
         if re.match(r'^【第\s*\d+\s*題】', raw_text):
             if current_q is not None:
                 questions.append(current_q)
@@ -190,7 +221,6 @@ def parse_draft_docx(docx_bytes):
         if not raw_text or re.match(r'^[-─=]{5,}$', raw_text):
             continue
 
-        # 擷取解答
         ans_match = re.search(r'【解答[：:]\s*([^】]+)】', raw_text)
         if ans_match:
             current_q["answer"] = ans_match.group(1).strip()
@@ -198,7 +228,6 @@ def parse_draft_docx(docx_bytes):
             if not raw_text:
                 continue
 
-        # 分類標題、選項與題幹
         if raw_text.startswith("標題：") or raw_text.startswith("標題:"):
             current_q["title"] = re.sub(r'^標題[：:]\s*', '', raw_text).strip()
         elif re.match(r'^[\(（][A-Da-d][\)）]', raw_text):
@@ -330,22 +359,27 @@ def build_formatted_exam(questions, template_bytes, options):
     return doc
 
 # ==========================================
-# 主畫面與雙分頁介面
+# 主畫面（單頁由上而下兩步驟呈現）
 # ==========================================
 st.markdown("""
 <div class="hero-banner">
-    <h2>🪄 備課魔法師｜校內試卷兩階段套版工具</h2>
-    <p>步驟一先產出可編輯初稿供微調，步驟二套入校內空白考卷母片，一鍵產出正式試卷與文末解答表。</p>
+    <div class="hero-title">✨ 備課魔法師｜校內試卷兩階段套版工具</div>
+    <p class="hero-desc">步驟一先產出可編輯初稿供微調，往下滑至步驟二套入校內空白考卷母片，一鍵產出正式試卷與文末解答表。</p>
 </div>
 """, unsafe_allow_html=True)
 
-tab1, tab2 = st.tabs(["📄 步驟一：產出可編輯初稿", "🏫 步驟二：套用校內考卷母片"])
+# ------------------------------------------
+# 步驟一卡片：產出初稿 Word
+# ------------------------------------------
+with st.container(border=True):
+    st.markdown("""
+    <div class="step-header">
+        <span class="step-badge">STEP 1</span>
+        <span class="step-title">產出可編輯試題初稿</span>
+    </div>
+    """, unsafe_allow_html=True)
+    st.caption("上傳題庫文字檔與含圖 PDF，先產出一份方便修改題目、刪題或替換圖片的初稿 Word 檔。（若已有修改好的初稿，可直接往下滑至 STEP 2）")
 
-# ------------------------------------------
-# 分頁一：產出初稿 Word
-# ------------------------------------------
-with tab1:
-    st.markdown("上傳題庫文字檔與含圖 PDF，先產出一份方便修改題目與替換圖片的 **初稿 Word 檔**。")
     c1, c2 = st.columns(2)
     with c1:
         uploaded_md = st.file_uploader("1. 上傳題庫文字檔 (TXT/MD)", type=['txt', 'md'], key="md_up")
@@ -370,7 +404,7 @@ with tab1:
                     synced.append(fid)
             st.session_state.pdf_order = synced
 
-        st.subheader("📑 PDF 處理順序")
+        st.markdown("**📑 PDF 處理順序（由上往下依序裁切）**")
         total_pages = 0
         for idx, fid in enumerate(st.session_state.pdf_order):
             f = file_map[fid]
@@ -396,7 +430,7 @@ with tab1:
                     st.rerun()
         st.caption(f"共 {len(ordered_pdfs)} 個 PDF 檔案，合計 **{total_pages}** 頁。")
 
-    with st.expander("✂️ 圖片裁切邊界微調", expanded=True):
+    with st.expander("✂️ 圖片裁切邊界微調（預設上方起點 0%）", expanded=False):
         cl, cr = st.columns(2)
         with cl:
             crop_left = st.slider("⬅️ 左側起點 (%)", 0, 100, 48)
@@ -430,7 +464,7 @@ with tab1:
                         st.error(f"產出初稿時發生錯誤：{e}")
 
     if "draft_docx_bytes" in st.session_state:
-        st.success(f"✅ 初稿已備妥（共 {st.session_state.draft_q_count} 題）！可先下載修改，再前往「步驟二」套用校內母片。")
+        st.success(f"✅ 初稿已備妥（共 {st.session_state.draft_q_count} 題）！可下載微調，或直接往下滑至 STEP 2 套用校內母片。")
         st.download_button(
             label="📥 下載試題初稿 Word (.docx)",
             data=st.session_state.draft_docx_bytes,
@@ -439,15 +473,23 @@ with tab1:
             use_container_width=True
         )
 
+st.markdown('<div class="flow-arrow">⬇️ 接著套用校內考卷格式 ⬇️</div>', unsafe_allow_html=True)
+
 # ------------------------------------------
-# 分頁二：套用校內考卷母片（支援修改後再上傳）
+# 步驟二卡片：套用校內考卷母片
 # ------------------------------------------
-with tab2:
-    st.markdown("上傳 **修改完成的初稿 Word** 與 **清空舊題目的校內空白母片**，系統將接續寫入題目、自動編號加上作答括號，並在文末統整解答。")
+with st.container(border=True):
+    st.markdown("""
+    <div class="step-header">
+        <span class="step-badge">STEP 2</span>
+        <span class="step-title">套用校內考卷母片，產出正式試卷</span>
+    </div>
+    """, unsafe_allow_html=True)
+    st.caption("選擇題目來源並上傳清空舊題目的校內空白母片，系統將自動編號、加上作答括號，並在文末統整解答。")
 
     source_options = ["上傳修改後的試題初稿 Word (.docx)"]
     if "draft_docx_bytes" in st.session_state:
-        source_options.append("直接沿用步驟一剛產出的初稿（未修改）")
+        source_options.append("直接沿用上方 STEP 1 產出的初稿（未修改）")
 
     draft_source = st.radio("選擇題目來源", source_options, horizontal=True)
 
@@ -458,7 +500,7 @@ with tab2:
             draft_bytes_for_step2 = uploaded_draft.getvalue()
     else:
         draft_bytes_for_step2 = st.session_state.get("draft_docx_bytes")
-        st.info(f"已載入步驟一產出的初稿（共 {st.session_state.get('draft_q_count', 0)} 題）。")
+        st.info(f"已自動載入 STEP 1 產出的初稿（共 {st.session_state.get('draft_q_count', 0)} 題）。")
 
     uploaded_template = st.file_uploader(
         "2. 上傳校內空白考卷母片 (.docx)（請先清空舊題目，保留校名抬頭、紙張與頁碼設定）",
@@ -467,7 +509,7 @@ with tab2:
     )
 
     st.divider()
-    st.subheader("⚙️ 校內格式覆蓋微調面板")
+    st.markdown("**⚙️ 校內格式覆蓋微調面板**")
     p1, p2 = st.columns(2)
     with p1:
         col_mode = st.radio(
